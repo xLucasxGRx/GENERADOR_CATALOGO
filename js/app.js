@@ -66,6 +66,7 @@
     inputImportXlsx: document.getElementById('input-import-xlsx'),
     inputImportCsv: document.getElementById('input-import-csv'),
 
+    tableWrapper: document.getElementById('table-wrapper'),
     productsTbody: document.getElementById('products-tbody'),
     previewViewport: document.getElementById('preview-viewport'),
     previewContainer: document.getElementById('preview-container'),
@@ -89,6 +90,9 @@
   let isInitialized = false;
   let dbPromise = null;
   let pendingImportedProducts = null;
+  let dragSourceIndex = null;
+  let dragOverRow = null;
+  let dragDropPosition = 'before';
 
   /* =========================
      Permanent Local Storage (IndexedDB + localStorage fallback)
@@ -412,6 +416,26 @@
       const tr = document.createElement('tr');
       tr.dataset.index = String(index);
 
+      const tdDrag = document.createElement('td');
+      tdDrag.className = 'cell-drag';
+      const dragHandle = document.createElement('button');
+      dragHandle.type = 'button';
+      dragHandle.className = 'drag-handle';
+      dragHandle.title = 'Arrastrar para reordenar';
+      dragHandle.setAttribute('aria-label', `Reordenar producto ${index + 1}`);
+      const gripSvg = document.createElementNS(SVG_NS, 'svg');
+      gripSvg.setAttribute('viewBox', '0 0 16 16');
+      gripSvg.setAttribute('class', 'drag-handle-svg');
+      gripSvg.setAttribute('aria-hidden', 'true');
+      const gripPath = document.createElementNS(SVG_NS, 'path');
+      gripPath.setAttribute(
+        'd',
+        'M5.5 3.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zm5 0a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zm-5 3.25a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zm5 0a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zm-5 3.25a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zm5 0a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5z'
+      );
+      gripSvg.appendChild(gripPath);
+      dragHandle.appendChild(gripSvg);
+      tdDrag.appendChild(dragHandle);
+
       const tdNum = document.createElement('td');
       tdNum.className = 'cell-num';
       tdNum.textContent = String(index + 1);
@@ -460,7 +484,7 @@
       btnDelete.textContent = '×';
       tdAction.appendChild(btnDelete);
 
-      tr.append(tdNum, tdName, tdPrice, tdUrl, tdAction);
+      tr.append(tdDrag, tdNum, tdName, tdPrice, tdUrl, tdAction);
       fragment.appendChild(tr);
     });
 
@@ -490,6 +514,51 @@
     renderTable();
     renderPreview();
     scheduleSave(true);
+  }
+
+  function reorderProduct(fromIndex, toIndex) {
+    if (
+      fromIndex === toIndex ||
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= state.products.length ||
+      toIndex >= state.products.length
+    ) {
+      return;
+    }
+
+    const [moved] = state.products.splice(fromIndex, 1);
+    state.products.splice(toIndex, 0, moved);
+    renderTable();
+    renderPreview();
+    scheduleSave(true);
+  }
+
+  function clearDragVisuals() {
+    if (dragOverRow) {
+      dragOverRow.classList.remove('drag-over-top', 'drag-over-bottom');
+      dragOverRow = null;
+    }
+    const draggingRows = el.productsTbody.querySelectorAll('tr.is-dragging');
+    draggingRows.forEach((row) => {
+      row.classList.remove('is-dragging');
+      row.draggable = false;
+    });
+  }
+
+  function autoScrollTableOnDrag(clientY) {
+    if (!el.tableWrapper || typeof el.tableWrapper.getBoundingClientRect !== 'function') return;
+    const rect = el.tableWrapper.getBoundingClientRect();
+    const edgeThreshold = 46;
+    const maxStep = 18;
+
+    if (clientY < rect.top + edgeThreshold) {
+      const ratio = Math.max(0.2, (rect.top + edgeThreshold - clientY) / edgeThreshold);
+      el.tableWrapper.scrollTop -= Math.round(maxStep * ratio);
+    } else if (clientY > rect.bottom - edgeThreshold) {
+      const ratio = Math.max(0.2, (clientY - (rect.bottom - edgeThreshold)) / edgeThreshold);
+      el.tableWrapper.scrollTop += Math.round(maxStep * ratio);
+    }
   }
 
   function clearTableCells() {
@@ -642,19 +711,40 @@
     return header;
   }
 
-  function getBrandBlockGridRow(pageProductCount) {
-    if (pageProductCount === 0) return 2;
-    if (pageProductCount >= 16) return 4;
-    const usedRows = Math.ceil(pageProductCount / 5);
-    return usedRows + 1;
+  function getBrandBlockPlacement(pageProductCount) {
+    if (pageProductCount === 0) {
+      return { row: 2, colStart: 1, colEnd: 6, placement: 'below' };
+    }
+
+    const totalRows = Math.ceil(pageProductCount / 5);
+    const remainder = pageProductCount % 5;
+    const lastRowCount = remainder === 0 ? 5 : remainder;
+
+    if (lastRowCount <= 3) {
+      return {
+        row: totalRows,
+        colStart: lastRowCount + 1,
+        colEnd: 6,
+        placement: lastRowCount === 3 ? 'beside-narrow' : 'beside'
+      };
+    }
+
+    return {
+      row: totalRows + 1,
+      colStart: 1,
+      colEnd: 6,
+      placement: 'below'
+    };
   }
 
   function createBrandContactBlock(pageProductCount) {
     const block = document.createElement('aside');
     block.className = 'brand-contact-block';
-    const brandRow = getBrandBlockGridRow(pageProductCount);
-    block.style.gridRow = `${brandRow} / ${brandRow + 1}`;
-    block.dataset.brandRow = String(brandRow);
+    const { row, colStart, colEnd, placement } = getBrandBlockPlacement(pageProductCount);
+    block.style.gridRow = `${row} / ${row + 1}`;
+    block.style.gridColumn = `${colStart} / ${colEnd}`;
+    block.dataset.brandRow = String(row);
+    block.dataset.placement = placement;
 
     const inner = document.createElement('div');
     inner.className = 'brand-contact-inner';
@@ -1692,6 +1782,103 @@
     el.btnDeleteAll.addEventListener('click', deleteAllProducts);
     el.btnOpenPaste.addEventListener('click', openPasteModal);
     el.btnGeneratePdf.addEventListener('click', handleGeneratePdf);
+
+    // Table Drag & Drop Reordering (activated strictly via the 6-dot drag handle)
+    el.productsTbody.addEventListener('mousedown', (e) => {
+      const handle = e.target.closest('.drag-handle');
+      if (!handle) return;
+      const tr = handle.closest('tr');
+      if (tr) {
+        tr.draggable = true;
+      }
+    });
+
+    el.productsTbody.addEventListener('mouseup', () => {
+      if (dragSourceIndex === null) {
+        el.productsTbody.querySelectorAll('tr[draggable="true"]').forEach((row) => {
+          row.draggable = false;
+        });
+      }
+    });
+
+    el.productsTbody.addEventListener('dragstart', (e) => {
+      const tr = e.target.closest('tr');
+      if (!tr || !tr.draggable) {
+        e.preventDefault();
+        return;
+      }
+      dragSourceIndex = Number(tr.dataset.index);
+      tr.classList.add('is-dragging');
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', String(dragSourceIndex));
+      }
+    });
+
+    el.productsTbody.addEventListener('dragover', (e) => {
+      if (dragSourceIndex === null) return;
+      e.preventDefault();
+      if (e.dataTransfer) {
+        e.dataTransfer.dropEffect = 'move';
+      }
+
+      if (typeof e.clientY === 'number') {
+        autoScrollTableOnDrag(e.clientY);
+      }
+
+      const targetRow = e.target.closest('tr');
+      if (!targetRow) return;
+
+      const targetIndex = Number(targetRow.dataset.index);
+      if (targetIndex === dragSourceIndex) {
+        if (dragOverRow) {
+          dragOverRow.classList.remove('drag-over-top', 'drag-over-bottom');
+          dragOverRow = null;
+        }
+        return;
+      }
+
+      let position = 'before';
+      if (typeof targetRow.getBoundingClientRect === 'function' && typeof e.clientY === 'number') {
+        const rect = targetRow.getBoundingClientRect();
+        position = e.clientY > rect.top + rect.height / 2 ? 'after' : 'before';
+      }
+
+      if (dragOverRow && dragOverRow !== targetRow) {
+        dragOverRow.classList.remove('drag-over-top', 'drag-over-bottom');
+      }
+      dragOverRow = targetRow;
+      dragDropPosition = position;
+      targetRow.classList.remove('drag-over-top', 'drag-over-bottom');
+      targetRow.classList.add(position === 'after' ? 'drag-over-bottom' : 'drag-over-top');
+    });
+
+    el.productsTbody.addEventListener('drop', (e) => {
+      if (dragSourceIndex === null) return;
+      e.preventDefault();
+
+      const targetRow = e.target.closest('tr') || dragOverRow;
+      const fromIndex = dragSourceIndex;
+      const position = dragDropPosition;
+
+      clearDragVisuals();
+      dragSourceIndex = null;
+
+      if (!targetRow) return;
+      const targetIndex = Number(targetRow.dataset.index);
+      if (Number.isNaN(targetIndex) || targetIndex === fromIndex) return;
+
+      const toIndex = position === 'after'
+        ? (fromIndex < targetIndex ? targetIndex : targetIndex + 1)
+        : (fromIndex < targetIndex ? targetIndex - 1 : targetIndex);
+
+      reorderProduct(fromIndex, toIndex);
+    });
+
+    el.productsTbody.addEventListener('dragend', () => {
+      clearDragVisuals();
+      dragSourceIndex = null;
+    });
 
     // Project & Product Export / Import actions
     el.btnExportProject.addEventListener('click', handleExportProject);

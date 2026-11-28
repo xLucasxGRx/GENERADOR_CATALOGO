@@ -411,10 +411,10 @@ textarea {
 }
 
 .panel-section-products {
-  flex: 1;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
-  min-height: 380px;
+  min-height: 460px;
 }
 
 .section-title {
@@ -555,12 +555,36 @@ textarea {
 }
 
 .table-wrapper {
-  flex: 1;
+  flex: 1 1 auto;
+  height: clamp(380px, 60vh, 780px);
+  height: clamp(380px, 60dvh, 780px);
+  min-height: 380px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   overflow: auto;
+  overscroll-behavior: contain;
   background-color: var(--bg-surface);
-  min-height: 240px;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 #f9fafb;
+}
+
+.table-wrapper::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+.table-wrapper::-webkit-scrollbar-track {
+  background: #f9fafb;
+}
+
+.table-wrapper::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 999px;
+  border: 2px solid #f9fafb;
+}
+
+.table-wrapper::-webkit-scrollbar-thumb:hover {
+  background-color: #94a3b8;
 }
 
 #products-table {
@@ -590,17 +614,23 @@ textarea {
   border-right: none;
 }
 
+#products-table .col-drag {
+  width: 30px;
+  padding: 0;
+  text-align: center;
+}
+
 #products-table .col-num {
-  width: 48px;
+  width: 44px;
   text-align: center;
 }
 
 #products-table .col-name {
-  width: 34%;
+  width: 33%;
 }
 
 #products-table .col-price {
-  width: 18%;
+  width: 17%;
 }
 
 #products-table .col-url {
@@ -619,6 +649,53 @@ textarea {
 
 #products-table tbody tr:hover {
   background-color: #f9fafb;
+}
+
+#products-table tbody tr.is-dragging {
+  opacity: 0.45;
+  background-color: #f3f4f6;
+}
+
+#products-table tbody tr.drag-over-top td {
+  box-shadow: inset 0 2px 0 0 var(--ink-primary);
+}
+
+#products-table tbody tr.drag-over-bottom td {
+  box-shadow: inset 0 -2px 0 0 var(--ink-primary);
+}
+
+.cell-drag {
+  text-align: center;
+  width: 30px;
+}
+
+.drag-handle {
+  width: 100%;
+  height: 36px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #9ca3af;
+  cursor: grab;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.drag-handle:hover {
+  color: var(--ink-primary);
+  background-color: #f3f4f6;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+
+.drag-handle-svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+  pointer-events: none;
 }
 
 #products-table tbody td {
@@ -803,8 +880,9 @@ textarea {
   width: 100%;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  grid-auto-rows: 55mm;
-  gap: 3mm;
+  grid-auto-rows: 49mm;
+  row-gap: 2.2mm;
+  column-gap: 3mm;
   align-content: start;
 }
 
@@ -813,7 +891,7 @@ textarea {
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  padding: 1.4mm 1.2mm;
+  padding: 0.9mm 1.1mm;
   border: 0.2mm solid #efefef;
   background-color: #ffffff;
   width: 100%;
@@ -827,12 +905,12 @@ textarea {
 
 .product-image-box {
   width: 100%;
-  height: 39.5mm;
+  height: 36.5mm;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 1.2mm;
+  margin-bottom: 0.8mm;
   overflow: hidden;
 }
 
@@ -865,15 +943,15 @@ textarea {
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  gap: 0.6mm;
+  gap: 0.4mm;
   flex-shrink: 0;
 }
 
 .product-name {
   margin: 0;
-  font-size: 8.2pt;
+  font-size: 8pt;
   font-weight: 500;
-  line-height: 1.18;
+  line-height: 1.14;
   color: #000000;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -884,9 +962,9 @@ textarea {
 
 .product-price {
   margin: 0;
-  font-size: 9.2pt;
+  font-size: 9pt;
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.1;
   color: #000000;
   white-space: nowrap;
   overflow: hidden;
@@ -907,13 +985,12 @@ textarea {
   padding: 8mm;
 }
 
-/* Integrated Brand & Contact Block (dynamically placed via grid-row, cols 3-5) */
+/* Integrated Brand & Contact Block (dynamically placed via grid-row & grid-column) */
 .brand-contact-block {
-  grid-column: 3 / 6;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1.5mm 4mm 1mm 6mm;
+  padding: 1.5mm 3mm;
   background-color: #ffffff;
   color: #000000;
   width: 100%;
@@ -923,6 +1000,35 @@ textarea {
   overflow: hidden;
   break-inside: avoid;
   page-break-inside: avoid;
+}
+
+.brand-contact-block[data-placement="below"] {
+  align-items: flex-start;
+  padding: 2mm 4mm 1mm 4mm;
+}
+
+.brand-contact-block[data-placement="beside-narrow"] {
+  padding: 1mm 2mm;
+}
+
+.brand-contact-block[data-placement="beside-narrow"] .brand-contact-inner {
+  gap: 2.2mm;
+}
+
+.brand-contact-block[data-placement="beside-narrow"] .brand-logo {
+  height: 27mm;
+  max-height: 29mm;
+  max-width: 66mm;
+}
+
+.brand-contact-block[data-placement="beside-narrow"] .contact-row {
+  font-size: 9.5pt;
+  gap: 1.6mm;
+}
+
+.brand-contact-block[data-placement="beside-narrow"] .contact-icon {
+  width: 4mm;
+  height: 4mm;
 }
 
 .brand-contact-inner {
@@ -1092,7 +1198,8 @@ textarea {
   }
 
   .table-wrapper {
-    max-height: 440px;
+    height: clamp(340px, 56vh, 580px);
+    height: clamp(340px, 56dvh, 580px);
   }
 
   .preview-panel {
