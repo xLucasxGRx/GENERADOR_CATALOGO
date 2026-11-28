@@ -96,6 +96,14 @@
   function setSaveStatus(text) {
     if (el.saveStatus) {
       el.saveStatus.textContent = text;
+      const lower = String(text || '').toLowerCase();
+      if (lower.includes('error')) {
+        el.saveStatus.dataset.status = 'error';
+      } else if (lower.includes('guardando')) {
+        el.saveStatus.dataset.status = 'saving';
+      } else {
+        el.saveStatus.dataset.status = 'saved';
+      }
     }
   }
 
