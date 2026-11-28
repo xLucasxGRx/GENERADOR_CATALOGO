@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Generador de Catálogos de Productos</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="app-header-left">
+      <h1 class="app-title">Generador de Catálogos</h1>
+      <div class="counters" aria-live="polite">
+        <span class="counter-item">Productos: <strong id="product-count">0</strong></span>
+        <span class="counter-separator">|</span>
+        <span class="counter-item">Páginas: <strong id="page-count">1</strong></span>
+      </div>
+      <span id="save-status" class="save-status" aria-live="polite">Cambios guardados</span>
+    </div>
+    <div class="app-header-right">
+      <div class="filename-group">
+        <label for="pdf-filename">Archivo PDF:</label>
+        <div class="filename-input-wrap">
+          <input type="text" id="pdf-filename" value="catalogo-productos" placeholder="catalogo-productos" autocomplete="off">
+          <span class="filename-ext">.pdf</span>
+        </div>
+      </div>
+      <button type="button" id="btn-generate-pdf" class="btn btn-primary">GENERAR PDF</button>
+    </div>
+  </header>
+
+  <main class="app-layout">
+    <!-- Panel 1: Configuración y Productos -->
+    <section class="editor-panel" aria-label="Configuración y productos">
+      <div class="panel-section">
+        <h2 class="section-title">Información del catálogo</h2>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="catalog-title">Título del catálogo</label>
+            <input type="text" id="catalog-title" placeholder="STOCK DUNES PARFUMS" autocomplete="off">
+          </div>
+          <div class="form-field">
+            <label for="catalog-brand">Nombre de marca</label>
+            <input type="text" id="catalog-brand" placeholder="DUNES PARFUMS" autocomplete="off">
+          </div>
+          <div class="form-field">
+            <label for="catalog-whatsapp">Número de WhatsApp</label>
+            <input type="text" id="catalog-whatsapp" placeholder="986 510 573" autocomplete="off">
+          </div>
+          <div class="form-field">
+            <label for="catalog-social">Usuario de Instagram / TikTok</label>
+            <input type="text" id="catalog-social" placeholder="DUNES.PARFUMS" autocomplete="off">
+          </div>
+          <div class="form-field">
+            <label for="logo-url">Logo mediante URL (opcional)</label>
+            <input type="url" id="logo-url" placeholder="https://ejemplo.com/logo.png" autocomplete="off">
+          </div>
+          <div class="form-field">
+            <label for="logo-file">O subir logo local</label>
+            <div class="logo-file-row">
+              <input type="file" id="logo-file" accept="image/*">
+              <button type="button" id="btn-clear-logo" class="btn btn-small">Quitar logo</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-section panel-section-projects">
+        <h2 class="section-title">Gestión de proyectos</h2>
+        <div class="project-actions">
+          <button type="button" id="btn-export-project" class="btn btn-primary-outline">EXPORTAR PROYECTO</button>
+          <button type="button" id="btn-import-project" class="btn">IMPORTAR PROYECTO</button>
+          <button type="button" id="btn-export-xlsx" class="btn">EXPORTAR PRODUCTOS A EXCEL</button>
+          <button type="button" id="btn-import-xlsx" class="btn">IMPORTAR PRODUCTOS DESDE EXCEL</button>
+          <button type="button" id="btn-export-csv" class="btn">EXPORTAR CSV</button>
+          <button type="button" id="btn-import-csv" class="btn">IMPORTAR CSV</button>
+        </div>
+        <input type="file" id="input-import-project" accept=".json,application/json" hidden>
+        <input type="file" id="input-import-xlsx" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+        <input type="file" id="input-import-csv" accept=".csv,.txt,text/csv,text/plain" hidden>
+      </div>
+
+      <div class="panel-section panel-section-products">
+        <div class="products-header">
+          <h2 class="section-title">Productos</h2>
+          <div class="table-actions">
+            <button type="button" id="btn-open-paste" class="btn btn-primary-outline">PEGAR PRODUCTOS</button>
+            <button type="button" id="btn-add-row" class="btn">Agregar fila</button>
+            <button type="button" id="btn-clear-table" class="btn">Limpiar tabla</button>
+            <button type="button" id="btn-delete-all" class="btn">Eliminar todos los productos</button>
+          </div>
+        </div>
+
+        <p class="table-hint">
+          Copia filas desde Excel (Nombre, Precio, URL de imagen) y pégalas directamente en la primera celda de la tabla.
+        </p>
+
+        <div class="table-wrapper">
+          <table id="products-table">
+            <thead>
+              <tr>
+                <th class="col-num">N.º</th>
+                <th class="col-name">Nombre del producto</th>
+                <th class="col-price">Precio</th>
+                <th class="col-url">URL de imagen</th>
+                <th class="col-action" aria-label="Acciones"></th>
+              </tr>
+            </thead>
+            <tbody id="products-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 2: Vista Previa del Catálogo -->
+    <section class="preview-panel" aria-label="Vista previa del catálogo">
+      <div class="preview-toolbar">
+        <h2 class="section-title">Vista previa del catálogo</h2>
+        <span class="preview-spec">A4 Vertical · Máx. 17 productos por página · Bloque de marca integrado</span>
+      </div>
+      <div id="preview-viewport" class="preview-viewport">
+        <div id="preview-container" class="preview-pages"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: PEGAR PRODUCTOS -->
+  <div id="paste-modal" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="paste-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="paste-modal-title">Pegar productos</h3>
+        <button type="button" id="btn-close-paste" class="btn-icon" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-help">
+          Pega las filas desde Excel o texto tabulado en el formato: <strong>Nombre | Precio | URL de imagen</strong>. No es necesario incluir numeración ni encabezados.
+        </p>
+        <textarea
+          id="paste-textarea"
+          rows="10"
+          placeholder="Asad Bourbon&#9;S/149&#9;https://imagen.com/1.png&#10;9PM&#9;S/139&#9;https://imagen.com/2.png&#10;Liquid Brun&#9;S/169&#9;https://imagen.com/3.png"
+        ></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-cancel-paste" class="btn">Cancelar</button>
+        <button type="button" id="btn-confirm-paste" class="btn btn-primary">Importar productos</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Modo de importación de productos (Excel / CSV) -->
+  <div id="import-mode-modal" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="import-mode-title">
+    <div class="modal-dialog modal-dialog-small">
+      <div class="modal-header">
+        <h3 id="import-mode-title">Importar productos</h3>
+        <button type="button" id="btn-close-import-mode" class="btn-icon" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="import-mode-message" class="modal-help"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-import-cancel" class="btn">Cancelar</button>
+        <button type="button" id="btn-import-append" class="btn">Agregar al final</button>
+        <button type="button" id="btn-import-replace" class="btn btn-primary">Reemplazar actuales</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
